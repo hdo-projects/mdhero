@@ -27,6 +27,7 @@ const BOOLEANS = [
   ["autoCheckUpdates", true],
   ["hardLineBreaks", false],
   ["zenMode", false],
+  ["separatePageTheme", false],
 ] as const;
 
 describe.each(BOOLEANS)("the stored %s setting", (key, fallback) => {
