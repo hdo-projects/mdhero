@@ -226,6 +226,8 @@
     "tabsOnSideHint": "在左侧可调整宽度的面板中显示已打开的文件，而不是在顶部排成一行。",
     "autoPresentMarp": "自动演示 Marp 幻灯片",
     "autoPresentMarpHint": "frontmatter 包含 {code} 的文档以幻灯片方式打开。",
+    "hardLineBreaks": "保留单个换行",
+    "hardLineBreaksHint": "在文本换行处另起一行，就像聊天应用和 GitHub 评论那样。关闭时，相邻的行会合并为一个段落（标准 Markdown）。",
     "autoCheckUpdates": "自动检查更新",
     "autoCheckUpdatesHint": "每天向 GitHub 查询一次是否有新版本，不会发送任何与你有关的信息。",
     "editor": "编辑器",
@@ -339,6 +341,7 @@
     "quit": "退出 MDHero",
     "open": "打开...",
     "pasteMarkdown": "粘贴 Markdown...",
+    "saveAs": "另存为...",
     "print": "打印...",
     "closeTab": "关闭标签页",
     "closeAllTabs": "关闭所有标签页",
@@ -356,6 +359,8 @@
   },
   "files": {
     "openFailed": "无法打开文件：{err}",
-    "untitled": "未命名"
+    "untitled": "未命名",
+    "saveAsNotText": "MDHero 只能保存 Markdown 或文本文件。请在“{name}”末尾加上 .md 后重试。",
+    "saveAsOpenElsewhere": "“{name}”已在另一个标签页中打开。请先关闭该标签页，或换一个名称。"
   }
 }

@@ -227,6 +227,8 @@
     "tabsOnSideHint": "Geöffnete Dateien in einem anpassbaren Bereich links statt in einer Leiste oben anzeigen.",
     "autoPresentMarp": "Marp-Deck automatisch präsentieren",
     "autoPresentMarpHint": "Dokumente mit {code} im Frontmatter als Slideshow öffnen.",
+    "hardLineBreaks": "Einzelne Zeilenumbrüche beibehalten",
+    "hardLineBreaksHint": "Beginnt überall dort eine neue Zeile, wo der Text umbricht, wie in Chat-Apps und GitHub-Kommentaren. Wenn ausgeschaltet, werden aufeinanderfolgende Zeilen zu einem Absatz zusammengefügt (Standard-Markdown).",
     "autoCheckUpdates": "Automatisch nach Updates suchen",
     "autoCheckUpdatesHint": "Einmal am Tag bei GitHub nachfragen, ob es eine neuere Version gibt. Dabei wird nichts über Sie gesendet.",
     "editor": "Editor",
@@ -341,6 +343,7 @@
     "quit": "MDHero beenden",
     "open": "Öffnen...",
     "pasteMarkdown": "Markdown einfügen...",
+    "saveAs": "Speichern unter...",
     "print": "Drucken...",
     "closeTab": "Tab schließen",
     "closeAllTabs": "Alle Tabs schließen",
@@ -358,6 +361,8 @@
   },
   "files": {
     "openFailed": "Datei konnte nicht geöffnet werden: {err}",
-    "untitled": "Unbenannt"
+    "untitled": "Unbenannt",
+    "saveAsNotText": "MDHero kann nur Markdown- oder Textdateien speichern. Hängen Sie .md an „{name}“ an und versuchen Sie es erneut.",
+    "saveAsOpenElsewhere": "„{name}“ ist bereits in einem anderen Tab geöffnet. Schließen Sie zuerst diesen Tab oder wählen Sie einen anderen Namen."
   }
 }
