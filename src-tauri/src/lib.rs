@@ -170,14 +170,29 @@ pub fn run() {
                         "theme" => {
                             let _ = window.eval("window.__mdhero_toggle_theme?.()");
                         }
+                        "zen" => {
+                            let _ = window.eval("window.__mdhero_zen?.()");
+                        }
                         "find" => {
                             let _ = window.eval("window.__mdhero_find?.()");
+                        }
+                        "undo" => {
+                            let _ = window.eval("window.__mdhero_undo?.()");
+                        }
+                        "redo" => {
+                            let _ = window.eval("window.__mdhero_redo?.()");
                         }
                         "close" => {
                             let _ = window.eval("window.__mdhero_close_tab?.()");
                         }
+                        "close_all" => {
+                            let _ = window.eval("window.__mdhero_close_all_tabs?.()");
+                        }
                         "print" => {
                             let _ = window.eval("window.__mdhero_print?.()");
+                        }
+                        "save_as" => {
+                            let _ = window.eval("window.__mdhero_save_as?.()");
                         }
                         "check_updates" => {
                             let _ = window.eval("window.__mdhero_check_updates?.()");
