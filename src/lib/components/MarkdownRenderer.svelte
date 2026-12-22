@@ -7,6 +7,7 @@
   import { aiLookup, setPendingSelection } from "$lib/stores/aiLookup";
   import { document as documentStore } from "$lib/stores/document";
   import { openSections, readOpenSections, applyOpenSections, openAllDetails, revealInDetails } from "$lib/utils/details";
+  import { readImageHeights, holdImageHeights, type ImageHeights } from "$lib/utils/image-heights";
   import { t, translate } from "$lib/i18n";
   import { pageDark } from "$lib/stores/theme";
   import mermaid from "mermaid";
@@ -38,6 +39,7 @@
 
   let articleEl: HTMLElement | undefined = $state();
   let shownPath: string | null = null;
+  let imageHeights: ImageHeights | undefined;
   let observer: IntersectionObserver | undefined;
   let lastMermaidTheme = "";
   let tooltipEl: HTMLDivElement | undefined;
@@ -238,6 +240,12 @@
     if (articleEl && shownPath) openSections.set(shownPath, readOpenSections(articleEl));
   }
 
+  // While the old article is still there: its images' heights, for the new one.
+  $effect.pre(() => {
+    html;
+    imageHeights = articleEl && readImageHeights(articleEl);
+  });
+
   $effect(() => {
     // Re-run when html changes
     html;
@@ -246,6 +254,7 @@
     shownPath = get(documentStore).filePath;
     const sections = shownPath ? openSections.get(shownPath) : undefined;
     if (articleEl && sections) applyOpenSections(articleEl, sections);
+    if (articleEl && imageHeights) holdImageHeights(articleEl, imageHeights);
 
     // A re-render (e.g. opening a linked file in a new tab) replaces the
     // article, so a hover's mouseleave may never fire — clear any stuck tooltip.
