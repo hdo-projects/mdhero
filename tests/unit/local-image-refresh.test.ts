@@ -17,7 +17,7 @@ vi.mock("../../src/lib/stores/document", () => ({ document: { set: vi.fn() } }))
 const addTab = vi.fn((..._args: unknown[]) => "tab-1");
 const reloadFromDisk = vi.fn();
 vi.mock("../../src/lib/stores/tabs", () => ({
-  tabStore: { addTab, reloadFromDisk, setEditing: vi.fn(), getActiveTab: () => null },
+  tabStore: { addTab, reloadFromDisk, setEditing: vi.fn(), saveScrollPosition: vi.fn(), getActiveTab: () => null },
 }));
 
 const { renderFull, refreshLocalAssets } = await import("../../src/lib/renderer/pipeline");

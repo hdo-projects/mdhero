@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { resolvePageTheme, cyclePageTheme } from "../../src/lib/stores/theme";
-import { SIDE_TABS_CHROME } from "../../src/lib/utils/layout";
+import { TOOLBAR_HEIGHT } from "../../src/lib/utils/layout";
 
 // The rendered page has a theme of its own, apart from the interface's.
 describe("resolvePageTheme", () => {
@@ -124,11 +124,11 @@ describe("the page styles follow the page theme", () => {
   });
 
   it("without a seam under the toolbar", () => {
-    // The fixed panels start at SIDE_TABS_CHROME. A bar shorter than that
+    // The fixed panels start at TOOLBAR_HEIGHT. A bar shorter than that
     // leaves a strip of the window between them: invisible while the window
     // is the interface's colour, a light line once the page canvas is lighter.
     const toolbar = read("src/lib/components/Toolbar.svelte");
-    expect(toolbar).toContain(`min-height: ${SIDE_TABS_CHROME}px;`);
+    expect(toolbar).toContain(`min-height: ${TOOLBAR_HEIGHT}px;`);
   });
 
   it("in the Quick Look preview, which reuses the renderer's styles", () => {

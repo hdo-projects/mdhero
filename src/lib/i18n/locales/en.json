@@ -60,11 +60,12 @@
     "settings": "Settings ({mod}+,)",
     "settingsAria": "Settings",
     "pageTheme": "Page theme: {mode}",
-    "interfaceTheme": "Interface theme: {mode}",
-    "themeSystem": "System",
     "themeSameAsInterface": "Same as interface",
     "themeLight": "Light",
-    "themeDark": "Dark"
+    "themeDark": "Dark",
+    "more": "More",
+    "copyAsRichText": "Copy as Rich Text",
+    "copyAsMarkdown": "Copy as Markdown"
   },
   "statusbar": {
     "words": {
@@ -137,7 +138,8 @@
     "zoomIn": "Zoom in",
     "footerBrowse": "browse",
     "footerPaste": "paste",
-    "footerNewTab": "new tab"
+    "footerNewTab": "new tab",
+    "showMore": "Show more"
   },
   "openDialog": {
     "title": "Open",
@@ -200,6 +202,10 @@
     "fontSans": "Sans",
     "fontSerif": "Serif",
     "fontMono": "Mono",
+    "textDirection": "Text direction",
+    "dirAuto": "Auto",
+    "dirRtl": "RTL",
+    "dirLtr": "LTR",
     "textSize": "Text size",
     "lineSpacing": "Line spacing",
     "longCodeLines": "Long code lines",
@@ -222,6 +228,11 @@
   "settings": {
     "title": "Settings",
     "behavior": "Behavior",
+    "theme": "Theme",
+    "themeHint": "Follow the system, or always use light or dark.",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
     "closeOnEscape": "Close on Escape",
     "closeOnEscapeHint": "Press ESC to close the current tab. App quits after the last tab.",
     "restoreTabs": "Restore tabs on launch",

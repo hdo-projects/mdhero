@@ -60,11 +60,12 @@
     "settings": "Configuración ({mod}+,)",
     "settingsAria": "Configuración",
     "pageTheme": "Tema de la página: {mode}",
-    "interfaceTheme": "Tema de la interfaz: {mode}",
-    "themeSystem": "Sistema",
     "themeSameAsInterface": "Igual que la interfaz",
     "themeLight": "Claro",
-    "themeDark": "Oscuro"
+    "themeDark": "Oscuro",
+    "more": "Más",
+    "copyAsRichText": "Copiar como texto enriquecido",
+    "copyAsMarkdown": "Copiar como Markdown"
   },
   "statusbar": {
     "words": {
@@ -137,7 +138,8 @@
     "zoomIn": "Acercar",
     "footerBrowse": "examinar",
     "footerPaste": "pegar",
-    "footerNewTab": "nueva pestaña"
+    "footerNewTab": "nueva pestaña",
+    "showMore": "Mostrar más"
   },
   "openDialog": {
     "title": "Abrir",
@@ -200,6 +202,10 @@
     "fontSans": "Sans",
     "fontSerif": "Serif",
     "fontMono": "Mono",
+    "textDirection": "Dirección del texto",
+    "dirAuto": "Auto",
+    "dirRtl": "RTL",
+    "dirLtr": "LTR",
     "textSize": "Tamaño del texto",
     "lineSpacing": "Interlineado",
     "longCodeLines": "Líneas de código largas",
@@ -222,6 +228,11 @@
   "settings": {
     "title": "Configuración",
     "behavior": "Comportamiento",
+    "theme": "Tema",
+    "themeHint": "Seguir el sistema o usar siempre el tema claro u oscuro.",
+    "themeSystem": "Sistema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
     "closeOnEscape": "Cerrar con Escape",
     "closeOnEscapeHint": "Pulsa ESC para cerrar la pestaña actual. La aplicación se cierra tras la última pestaña.",
     "restoreTabs": "Restaurar pestañas al iniciar",
