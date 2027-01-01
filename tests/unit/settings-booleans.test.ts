@@ -28,6 +28,7 @@ const BOOLEANS = [
   ["hardLineBreaks", false],
   ["clickableTasks", true],
   ["zenMode", false],
+  ["separatePageTheme", false],
 ] as const;
 
 describe.each(BOOLEANS)("the stored %s setting", (key, fallback) => {

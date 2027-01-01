@@ -4,10 +4,11 @@
   import { printPage } from "$lib/tauri/print";
   import { MOD } from "$lib/utils/platform";
   import { settings } from "../stores/settings";
+  import { cyclePageTheme } from "../stores/theme";
   import { tocVisible, tocEntries, toggleToc, activeHeadingId } from "../stores/toc";
   import { openFileDialog } from "../tauri/files";
   import { copyAsRichText, copyAsMarkdown } from "../utils/clipboard";
-  import { t, translate } from "$lib/i18n";
+  import { t, translate, type MessageKey } from "$lib/i18n";
   import { showToast } from "$lib/stores/toast";
   import { toolbarHeight } from "$lib/stores/toolbar";
   import { TOOLBAR_HEIGHT } from "$lib/utils/layout";
@@ -118,6 +119,11 @@
     showMoreMenu = next;
   }
 
+  function handlePageThemeToggle() {
+    closeAll();
+    settings.update((s) => ({ ...s, pageTheme: cyclePageTheme(s.pageTheme) }));
+  }
+
   // The copy and overflow menus are hidden by the same breakpoint that hides
   // their buttons. Cross it while one is open and the invisible backdrop would
   // otherwise stay over the window and swallow every click.
@@ -171,6 +177,11 @@
     if (copyFeedback) showToast(copyFeedback, 1600, copyOk ? "success" : "error");
   }
 
+  const THEME_NAMES: Record<string, MessageKey> = {
+    auto: "toolbar.themeSameAsInterface",
+    light: "toolbar.themeLight",
+    dark: "toolbar.themeDark",
+  };
 </script>
 
 <svelte:window onkeydowncapture={handleMenuKeydown} onresize={() => showReaderControls && measureReaderAnchor()} />
@@ -371,6 +382,11 @@
           <button class="dropdown-item" disabled={!$document.renderedHtml || isEditing} onclick={() => { closeAll(); handleExportPdf(); }}>
             <span>{$t('toolbar.pdfTitle')}</span>
           </button>
+          {#if $settings.separatePageTheme}
+            <button class="dropdown-item" onclick={handlePageThemeToggle}>
+              <span>{$t('toolbar.pageTheme', { mode: $t(THEME_NAMES[$settings.pageTheme]) })}</span>
+            </button>
+          {/if}
           {#if canPresent}
             <button class="dropdown-item" onclick={() => { closeAll(); onTogglePresent(); }}>
               <span>{presenting ? $t('toolbar.exitPresentTitle') : $t('toolbar.presentTitle')}</span>
@@ -444,6 +460,28 @@
       </svg>
     </button>
 
+    <!-- The rendered page has its own theme, apart from the interface's: a
+         page icon filled with the page's own background (+page.svelte), so it
+         reads the same in either interface theme: light, dark, or half of
+         each (same as the interface). Only with "Separate page theme" on in
+         the settings. -->
+    {#if $settings.separatePageTheme}
+    <button
+      onclick={handlePageThemeToggle}
+      class="btn btn-icon icon-secondary page-theme-btn"
+      title={$t('toolbar.pageTheme', { mode: $t(THEME_NAMES[$settings.pageTheme]) })}
+      aria-label={$t('toolbar.pageTheme', { mode: $t(THEME_NAMES[$settings.pageTheme]) })}
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+        <path d="M3.5 1.5h6L13 5v9.5H3.5z" fill={$settings.pageTheme === "dark" ? "#161618" : "#fafafa"} stroke="none" />
+        {#if $settings.pageTheme === "auto"}
+          <path d="M8.25 1.5h1.25L13 5v9.5H8.25z" fill="#161618" stroke="none" />
+        {/if}
+        <path d="M3.5 1.5h6L13 5v9.5H3.5z" />
+        <path d="M9.5 1.5V5H13" />
+      </svg>
+    </button>
+    {/if}
   </div>
 </header>
 
@@ -467,6 +505,12 @@
     align-items: center;
     gap: 8px;
     padding: 6px 12px;
+    /* The side tabs, the editor and the preview start at TOOLBAR_HEIGHT
+       (utils/layout.ts) whatever the bar's own height turns out to be. A bar a
+       pixel short leaves a strip of the window showing under it: dark and
+       unseen while the window is the interface's colour, a light line in the
+       viewer once the page canvas is lighter. */
+    min-height: 44px;
     background: rgba(250, 250, 250, 0.85);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -476,6 +520,20 @@
   :global(html.dark) .toolbar {
     background: rgba(22, 22, 24, 0.85);
     border-bottom-color: #2c2c2e;
+  }
+
+  /* The bar is translucent, so it takes a tint from what sits behind it: the
+     page canvas in the viewer, the window in the editor. When the page's theme
+     differs from the interface's those are different colours, and the bar
+     would change shade from one mode to the next (grey over a light page,
+     black over the window). Back it with the interface's own colour then. In
+     Auto the two agree and the bar stays as it was. */
+  :global(html.dark:not(.page-dark)) .toolbar {
+    background: rgb(22, 22, 24);
+  }
+
+  :global(html:not(.dark).page-dark) .toolbar {
+    background: rgb(250, 250, 250);
   }
 
   .toolbar-left {
