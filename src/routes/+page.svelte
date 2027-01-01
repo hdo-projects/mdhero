@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
+  import { isInClosedDetails } from "$lib/utils/details";
+  import { printPage } from "$lib/tauri/print";
   import { document as docStore } from "$lib/stores/document";
   import { tabStore, HOME_TAB_ID, type Tab } from "$lib/stores/tabs";
   import { initRenderer, renderFull, resolveLocalPath, isMarpDoc, setHardLineBreaks } from "$lib/renderer/pipeline";
@@ -12,6 +14,8 @@
     openFileDialog,
     openWithSystem,
     pathExists,
+    readMarkdownFile,
+    reloadFile,
     resolvePath,
     saveAsNewDocument,
     saveFile,
@@ -23,6 +27,7 @@
   } from "$lib/tauri/files";
   import { showToast } from "$lib/stores/toast";
   import { basename } from "$lib/utils/path";
+  import { toggleTaskLine } from "$lib/utils/task-toggle";
   import { promptOverwrite, promptUnsaved } from "$lib/utils/unsaved-prompt";
   import { settings, getContentMaxWidth, stepFontSize, DEFAULT_FONT_SIZE } from "$lib/stores/settings";
   import { initFileWatcher, stopFileWatcher } from "$lib/tauri/watcher";
@@ -62,7 +67,13 @@
   import { getCurrentSourceLine, scrollToSourceLine, type ViewMode } from "$lib/utils/scroll-sync";
   import { gutterHtml, gutterWidth, lineCount } from "$lib/utils/line-gutter";
   import { createWheelZoom } from "$lib/utils/wheel-zoom";
-  import { chromeTop, sideTabsWidth, SIDE_TABS_CHROME, TOP_TABS_CHROME } from "$lib/utils/layout";
+  import {
+    chromeTop,
+    chromeHeight,
+    sideTabsWidth,
+    TOOLBAR_HEIGHT,
+  } from "$lib/utils/layout";
+  import { toolbarHeight } from "$lib/stores/toolbar";
   import { saveProgress, getProgress } from "$lib/stores/readingProgress";
 
   let rendererReady = $state(false);
@@ -197,6 +208,7 @@
     && !activeTab.filePath.startsWith("paste://")
     && !activeTab.filePath.startsWith("url://")
   );
+  let tasksClickable = $derived($settings.clickableTasks && canEditActive);
   let currentMode = $derived<ViewMode>(
     activeTab?.isEditing ? "editor" : rawMode ? "raw" : "viewer"
   );
@@ -226,7 +238,13 @@
     const width = zenMode ? 0 : sideTabsWidth($settings);
     const root = document.documentElement;
     root.style.setProperty("--tabs-w", `${width}px`);
-    const chrome = width > 0 ? SIDE_TABS_CHROME : TOP_TABS_CHROME;
+    // The toolbar measures itself because it wraps to two rows on narrow
+    // windows. Zen mode unmounts it: nothing sits above the document, so
+    // panels anchored to the toolbar (search) start at the top. The chrome
+    // fallback keeps the editor's own offsets unchanged there.
+    const toolbar = zenMode ? 0 : $toolbarHeight;
+    const chrome = chromeHeight(zenMode ? TOOLBAR_HEIGHT : toolbar, width > 0);
+    root.style.setProperty("--toolbar-h", `${toolbar}px`);
     root.style.setProperty("--chrome-top", `${chrome}px`);
     // Where an in-page link (#heading) should land: below the chrome, or at
     // the very top in zen mode, which removes the toolbar and tab row
@@ -467,6 +485,62 @@
     });
   }
 
+  /** One checkbox click at a time: the next one must start from the text the
+   *  previous one saved. */
+  let taskToggleBusy = false;
+
+  /**
+   * A task's checkbox was clicked in View mode. Only the character between its
+   * brackets changes (see utils/task-toggle). When the page shows unsaved
+   * edits, the click changes those, and they stay unsaved. Otherwise the file
+   * is saved at once, unless it is no longer the text on screen: then it is
+   * reloaded instead, and nothing is written.
+   */
+  async function handleTaskToggle(line: number, checked: boolean) {
+    const tab = tabStore.getActiveTab();
+    if (!tab || tab.isEditing || taskToggleBusy) return;
+
+    if (tab.dirty || tab.filePath.startsWith("new://")) {
+      const baseDir = getBaseDir(tab.filePath);
+      const showEdits = (text: string) => {
+        const result = renderFull(text, baseDir);
+        docStore.update((d) => ({ ...d, renderedHtml: result.html, frontmatter: result.frontmatter, wordCount: result.wordCount }));
+      };
+      // Coming back to the tab shows the file as saved, not the edits, and the
+      // line clicked is then a line of that text. Show the edits instead.
+      if (renderFull(tab.editContent, baseDir).html !== get(docStore).renderedHtml) {
+        showEdits(tab.editContent);
+        return;
+      }
+      const next = toggleTaskLine(tab.editContent, line, checked);
+      if (next === null) return;
+      tabStore.updateEditContent(tab.id, next);
+      showEdits(next);
+      return;
+    }
+
+    taskToggleBusy = true;
+    try {
+      const next = toggleTaskLine(tab.content, line, checked);
+      const onDisk = await readMarkdownFile(tab.filePath);
+      if (next === null || onDisk !== tab.content) {
+        await reloadFile(tab.filePath);
+        showToast(translate("page.taskFileChanged", { name: tab.fileName }), 3500, "info");
+        return;
+      }
+      tabStore.updateEditContent(tab.id, next);
+      const updated = tabStore.getActiveTab();
+      if (updated?.id !== tab.id) return;
+      // A failed write has already said so; don't leave the tab holding an
+      // edit nobody typed.
+      if (!(await handleSave(updated))) tabStore.updateEditContent(tab.id, tab.content);
+    } catch (err) {
+      console.error("Task toggle failed:", err);
+    } finally {
+      taskToggleBusy = false;
+    }
+  }
+
   /** One Save As at a time: the menu accelerator and the keydown fallback can
    *  both see the same keystroke, and two dialogs must never be open at once. */
   let saveAsInFlight = false;
@@ -663,11 +737,9 @@
     if (!$docStore.renderedHtml || activeTab?.isEditing) return;
     printInFlight = true;
     try {
-      window.print();
+      printPage();
     } finally {
-      // window.print() is modal on every platform we ship, so by the time it
-      // returns the dialog has been dismissed; a short hold covers the
-      // menu+keydown pair arriving back to back.
+      // A short hold covers the menu+keydown pair arriving back to back.
       setTimeout(() => { printInFlight = false; }, 300);
     }
   }
@@ -994,7 +1066,8 @@
   }
 
   function jumpToHeading(direction: "prev" | "next") {
-    const headings = document.querySelectorAll("article h1[id], article h2[id], article h3[id], article h4[id], article h5[id], article h6[id]");
+    const headings = [...document.querySelectorAll("article h1[id], article h2[id], article h3[id], article h4[id], article h5[id], article h6[id]")]
+      .filter((h) => !isInClosedDetails(h));
     if (headings.length === 0) return;
     const offset = chromeTop() + 5;
     const scrollY = window.scrollY + offset;
@@ -1488,6 +1561,7 @@
           html={$docStore.renderedHtml}
           onImageClick={(src, all, idx) => { lightboxImages = all; lightboxIndex = idx; lightboxVisible = true; }}
           onLocalLink={handleLocalLink}
+          onTaskToggle={tasksClickable ? handleTaskToggle : undefined}
         />
       </main>
     {/if}
@@ -1592,6 +1666,7 @@
      the drag from selecting text as it sweeps across the page. */
   :global(html.toc-resizing) {
     cursor: col-resize;
+    -webkit-user-select: none;
     user-select: none;
   }
 
@@ -1609,6 +1684,7 @@
 
   :global(html.tabs-resizing) {
     cursor: col-resize;
+    -webkit-user-select: none;
     user-select: none;
   }
 
@@ -1656,6 +1732,7 @@
     box-sizing: border-box;
     color: transparent;
     pointer-events: none;
+    -webkit-user-select: none;
     user-select: none;
     overflow: hidden;
     counter-reset: gl;
@@ -1708,8 +1785,10 @@
     .raw-source {
       border: none !important;
     }
-    /* The ToC sidebar isn't printed, so neither is the room left for it. */
-    .content-main.toc-spaced {
+    /* The ToC sidebar and the side tabs aren't printed, so neither is the room
+       left for them. */
+    .content-main.toc-spaced,
+    .doc-area {
       padding-left: 0;
     }
   }

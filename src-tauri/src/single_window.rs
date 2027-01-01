@@ -1,12 +1,11 @@
-//! Opt-in "open files in the existing window" mode (#71).
+//! "Open files in the existing window" mode (#71).
 //!
 //! Whether a launch joins the running window has to be decided by the new
 //! process before it builds its own window — long before its webview, and the
 //! settings kept in localStorage, exist. So this one preference lives in a file
 //! Rust reads at startup.
 //!
-//! Off by default: a launch opening its own window stays the behaviour, as the
-//! discussion on #71 asked. On macOS the setting does not apply, since the OS
+//! On macOS the setting does not apply, since the OS
 //! already routes a file opened while MDHero runs to the running app
 //! (`RunEvent::Opened`).
 
@@ -16,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 const PREFS_FILE: &str = "window-mode.json";
+const DEFAULT_OPEN_IN_EXISTING_WINDOW: bool = true;
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,14 +33,14 @@ fn prefs_path(identifier: &str) -> Option<PathBuf> {
 fn parse_enabled(json: &str) -> bool {
     serde_json::from_str::<WindowMode>(json)
         .map(|mode| mode.open_in_existing_window)
-        .unwrap_or(false)
+        .unwrap_or(DEFAULT_OPEN_IN_EXISTING_WINDOW)
 }
 
 pub fn is_enabled(identifier: &str) -> bool {
     prefs_path(identifier)
         .and_then(|path| std::fs::read_to_string(path).ok())
         .map(|json| parse_enabled(&json))
-        .unwrap_or(false)
+        .unwrap_or(DEFAULT_OPEN_IN_EXISTING_WINDOW)
 }
 
 /// Whether the single-instance plugin can be registered on this machine.
@@ -88,15 +88,8 @@ fn file_args(argv: &[String], cwd: &str) -> Vec<String> {
 /// and exits.
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 pub fn on_second_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
-    use tauri::Manager;
-
     crate::deliver_opened_files(app, file_args(&argv, &cwd));
-
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
+    crate::bring_to_front(app);
 }
 
 #[tauri::command]
@@ -135,16 +128,16 @@ mod tests {
     }
 
     #[test]
-    fn anything_unreadable_means_off() {
-        assert!(!parse_enabled(""));
-        assert!(!parse_enabled("not json"));
-        assert!(!parse_enabled("{}"));
-        assert!(!parse_enabled(r#"{"openInExistingWindow":"yes"}"#));
+    fn unreadable_preferences_use_the_default() {
+        assert!(parse_enabled(""));
+        assert!(parse_enabled("not json"));
+        assert!(parse_enabled("{}"));
+        assert!(parse_enabled(r#"{"openInExistingWindow":"yes"}"#));
     }
 
     #[test]
-    fn no_preference_file_means_off() {
-        assert!(!is_enabled("com.mdhero.test.no-such-identifier"));
+    fn no_preference_file_enables_existing_window_mode() {
+        assert!(is_enabled("com.mdhero.test.no-such-identifier"));
     }
 
     #[cfg(any(target_os = "windows", target_os = "linux"))]

@@ -2248,11 +2248,14 @@ dependencies = [
 
 [[package]]
 name = "mdhero"
-version = "0.2.12"
+version = "0.2.13"
 dependencies = [
  "dirs",
  "notify",
  "notify-debouncer-mini",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-web-kit",
  "serde",
  "serde_json",
  "tauri",
@@ -2264,6 +2267,8 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]

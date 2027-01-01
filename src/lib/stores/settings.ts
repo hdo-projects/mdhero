@@ -4,6 +4,10 @@ export interface ReaderSettings {
   fontSize: number;
   lineHeight: number;
   fontFamily: "sans" | "serif" | "mono";
+  /** Base direction of the document's text (#220). Auto lets each paragraph
+   *  pick from its first letters; RTL or LTR sets it for every paragraph, for
+   *  notes like a Persian one that starts with an English word. */
+  textDirection: "auto" | "rtl" | "ltr";
   maxWidth: number;
   widthMode: "comfortable" | "wide";
   closeOnEscape: boolean;
@@ -24,6 +28,9 @@ export interface ReaderSettings {
   /** Render a single newline as a line break instead of joining the lines
    *  (#161). Off is standard Markdown. */
   hardLineBreaks: boolean;
+  /** Tick off a task by clicking its checkbox in View mode, which saves the
+   *  file. Off keeps the checkboxes read-only. */
+  clickableTasks: boolean;
   /** Zen mode: only the document, without the toolbar, tabs, ToC or status
    *  bar. Remembered across launches, and in Settings and the View menu (#216). */
   zenMode: boolean;
@@ -108,6 +115,7 @@ function loadSettings(): ReaderSettings {
     fontSize: DEFAULT_FONT_SIZE,
     lineHeight: DEFAULT_LINE_HEIGHT,
     fontFamily: "sans",
+    textDirection: "auto",
     maxWidth: DEFAULT_MAX_WIDTH,
     widthMode: "comfortable",
     closeOnEscape: true,
@@ -119,6 +127,7 @@ function loadSettings(): ReaderSettings {
     tocOpen: false,
     wrapCodeBlocks: false,
     hardLineBreaks: false,
+    clickableTasks: true,
     zenMode: false,
     splitPreviewSide: "right",
     autoCheckUpdates: true,
@@ -138,6 +147,7 @@ function loadSettings(): ReaderSettings {
         maxWidth: clamp(storedMaxWidth, MIN_MAX_WIDTH, MAX_MAX_WIDTH),
         widthMode: parsed.widthMode === "wide" ? "wide" : "comfortable",
         tocWidth: clampTocWidth(parsed.tocWidth),
+        textDirection: parsed.textDirection === "rtl" || parsed.textDirection === "ltr" ? parsed.textDirection : "auto",
         fontSize: storedNumber(parsed.fontSize, MIN_FONT_SIZE, MAX_FONT_SIZE, defaults.fontSize),
         lineHeight: storedNumber(parsed.lineHeight, MIN_LINE_HEIGHT, MAX_LINE_HEIGHT, defaults.lineHeight),
         tocOpen: storedBoolean(parsed.tocOpen, defaults.tocOpen),
@@ -148,6 +158,7 @@ function loadSettings(): ReaderSettings {
         restoreTabsOnLaunch: storedBoolean(parsed.restoreTabsOnLaunch, defaults.restoreTabsOnLaunch),
         wrapCodeBlocks: storedBoolean(parsed.wrapCodeBlocks, defaults.wrapCodeBlocks),
         hardLineBreaks: storedBoolean(parsed.hardLineBreaks, defaults.hardLineBreaks),
+        clickableTasks: storedBoolean(parsed.clickableTasks, defaults.clickableTasks),
         zenMode: storedBoolean(parsed.zenMode, defaults.zenMode),
         splitPreviewSide: parsed.splitPreviewSide === "left" ? "left" : "right",
         autoCheckUpdates: storedBoolean(parsed.autoCheckUpdates, defaults.autoCheckUpdates),

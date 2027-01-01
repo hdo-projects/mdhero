@@ -5,6 +5,9 @@
   import { settings, fontFamilyMap, getContentMaxWidth } from "$lib/stores/settings";
   import { tocEntries, activeHeadingId, extractToc, isObserverPaused } from "$lib/stores/toc";
   import { aiLookup, setPendingSelection } from "$lib/stores/aiLookup";
+  import { document as documentStore } from "$lib/stores/document";
+  import { openSections, readOpenSections, applyOpenSections, openAllDetails, revealInDetails } from "$lib/utils/details";
+  import { readImageHeights, holdImageHeights, type ImageHeights } from "$lib/utils/image-heights";
   import { t, translate } from "$lib/i18n";
   import mermaid from "mermaid";
   import DOMPurify from "dompurify";
@@ -14,6 +17,7 @@
     html = "",
     onImageClick = (_src: string, _all: string[], _idx: number) => {},
     onLocalLink,
+    onTaskToggle,
   }: {
     html: string;
     onImageClick?: (src: string, allImages: string[], index: number) => void;
@@ -24,6 +28,13 @@
      * fall back to the external opener.
      */
     onLocalLink?: (href: string) => void;
+    /**
+     * Called when a task-list checkbox is clicked, with the item's line in the
+     * document (`data-task-line`) and the state the click asks for. When
+     * omitted, the checkboxes stay disabled. The box itself does not change:
+     * it shows the new state once the document does.
+     */
+    onTaskToggle?: (line: number, checked: boolean) => void;
   } = $props();
 
   /** True for hrefs that are real URLs (browser/mail/etc.), not filesystem paths. */
@@ -34,6 +45,8 @@
   }
 
   let articleEl: HTMLElement | undefined = $state();
+  let shownPath: string | null = null;
+  let imageHeights: ImageHeights | undefined;
   let observer: IntersectionObserver | undefined;
   let lastMermaidTheme = "";
   let tooltipEl: HTMLDivElement | undefined;
@@ -100,6 +113,11 @@
         const { svg } = await mermaid.render(id, source);
         const container = document.createElement("div");
         container.className = "mermaid-diagram my-4 flex justify-center";
+        // Kept for a redraw when the theme changes (redrawMermaidForTheme): the
+        // SVG replaces the code block, so the source can't be read back. Set as
+        // a dataset value, never parsed as HTML.
+        container.dataset.mermaidSource = source;
+        container.dataset.mermaidTheme = lastMermaidTheme;
         // #security: never trust Mermaid's SVG straight into the DOM. Even in
         // strict mode this is the last gate before an <svg> from an untrusted
         // document is live. The allowlist lives in renderer/mermaid-sanitize.ts
@@ -114,12 +132,75 @@
     }
   }
 
+  // The heading being read: the last one at or above the observer's lower edge
+  // (30% down the window), or the first when none has got there yet. The
+  // observer only reports a heading that crosses its band, so after a tab
+  // switch the id stayed the previous document's, which matches nothing here:
+  // the contents panel highlighted nothing and the toolbar's heading went
+  // blank. Headings in a closed section take no space and are skipped.
+  function pickActiveHeading(headings: NodeListOf<Element>) {
+    if (isObserverPaused() || !headings[0]?.isConnected) return;
+    const line = window.innerHeight * 0.3;
+    let current: Element | null = null;
+    for (const h of headings) {
+      const box = h.getBoundingClientRect();
+      if (box.width === 0 && box.height === 0) continue;
+      if (box.top > line) break;
+      current = h;
+    }
+    activeHeadingId.set((current ?? headings[0]).id);
+  }
+
+  // A diagram keeps the colours of the theme it was drawn in, and the article is
+  // only drawn again when its HTML changes: after a theme switch the diagrams
+  // stayed in the old colours until the tab was shown again. Draw the shown
+  // ones again, through the same strict Mermaid set-up and the same DOMPurify
+  // gate as renderMermaidBlocks. A later switch wins over one still drawing.
+  let mermaidRedraw = 0;
+
+  async function redrawMermaidForTheme() {
+    if (!articleEl) return;
+    const diagrams = articleEl.querySelectorAll<HTMLElement>(".mermaid-diagram[data-mermaid-source]");
+    if (diagrams.length === 0) return;
+    initMermaid();
+    const run = ++mermaidRedraw;
+    for (const container of diagrams) {
+      if (container.dataset.mermaidTheme === lastMermaidTheme) continue;
+      const id = `mermaid-${Math.random().toString(36).slice(2, 10)}`;
+      try {
+        const { svg } = await mermaid.render(id, container.dataset.mermaidSource ?? "");
+        if (run !== mermaidRedraw) return;
+        // #security: the same gate as in renderMermaidBlocks.
+        container.innerHTML = DOMPurify.sanitize(svg, MERMAID_SANITIZE_CONFIG);
+        container.dataset.mermaidTheme = lastMermaidTheme;
+      } catch {
+        // Keep the diagram as it was drawn.
+      }
+    }
+  }
+
+  // The theme is the `dark` class on <html> (stores/theme.ts).
+  $effect(() => {
+    const root = document.documentElement;
+    let dark = root.classList.contains("dark");
+    const watch = new MutationObserver(() => {
+      if (root.classList.contains("dark") === dark) return;
+      dark = !dark;
+      redrawMermaidForTheme();
+    });
+    watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => watch.disconnect();
+  });
+
   function setupTocObserver() {
     if (!articleEl) return;
     if (observer) observer.disconnect();
 
     const headings = articleEl.querySelectorAll("h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]");
-    if (headings.length === 0) return;
+    if (headings.length === 0) {
+      activeHeadingId.set(null);
+      return;
+    }
 
     observer = new IntersectionObserver(
       (entries) => {
@@ -135,6 +216,9 @@
     );
 
     headings.forEach((h) => observer!.observe(h));
+    // Two frames on: a tab switch puts its scroll position back one frame
+    // after the render (+page.svelte), and the pick has to see where it lands.
+    requestAnimationFrame(() => requestAnimationFrame(() => pickActiveHeading(headings)));
   }
 
   // Right-click on the rendered article opens the AI Lookup native context
@@ -182,9 +266,41 @@
     };
   });
 
-  $effect(() => {
-    // Re-run when html changes
+  // Closed sections are opened for printing, so nothing is missing on paper.
+  onMount(() => {
+    let closeAgain = () => {};
+    const before = () => { if (articleEl) closeAgain = openAllDetails(articleEl); };
+    const after = () => { closeAgain(); closeAgain = () => {}; };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  });
+
+  // Sections the reader opened or closed, per document. A reload from disk or a
+  // visit to another tab replaces the article, which would close them all.
+  function rememberSections() {
+    if (articleEl && shownPath) openSections.set(shownPath, readOpenSections(articleEl));
+  }
+
+  // While the old article is still there: its images' heights, for the new one.
+  $effect.pre(() => {
     html;
+    imageHeights = articleEl && readImageHeights(articleEl);
+  });
+
+  $effect(() => {
+    // Re-run when html changes, or when checkboxes start or stop being clickable
+    html;
+    onTaskToggle;
+
+    // Before the next paint, so the page keeps its height and its place.
+    shownPath = get(documentStore).filePath;
+    const sections = shownPath ? openSections.get(shownPath) : undefined;
+    if (articleEl && sections) applyOpenSections(articleEl, sections);
+    if (articleEl && imageHeights) holdImageHeights(articleEl, imageHeights);
 
     // A re-render (e.g. opening a linked file in a new tab) replaces the
     // article, so a hover's mouseleave may never fire — clear any stuck tooltip.
@@ -211,6 +327,8 @@
 
       // Open external links in system browser
       addLinkHandlers();
+
+      addTaskToggleHandlers();
 
       // Render Mermaid diagrams
       renderMermaidBlocks();
@@ -277,8 +395,19 @@
     links.forEach((link) => {
       if ((link as HTMLElement).dataset.linkBound) return;
       const href = link.getAttribute("href") ?? "";
-      // Skip anchor links (in-page navigation handled by the browser default).
-      if (!href || href.startsWith("#")) return;
+      // Anchor links are the browser's own navigation. Current engines open a
+      // closed section for it; older ones need it opened first.
+      if (href.startsWith("#")) {
+        (link as HTMLElement).dataset.linkBound = "true";
+        link.addEventListener("click", () => {
+          let id = href.slice(1);
+          try { id = decodeURIComponent(id); } catch {}
+          const target = document.getElementById(id);
+          if (target) revealInDetails(target);
+        });
+        return;
+      }
+      if (!href) return;
       (link as HTMLElement).dataset.linkBound = "true";
       link.addEventListener("click", async (e) => {
         e.preventDefault();
@@ -298,6 +427,34 @@
         }
       });
     });
+  }
+
+  function addTaskToggleHandlers() {
+    if (!articleEl) return;
+    const items = articleEl.querySelectorAll<HTMLElement>("li.task-list-item[data-task-line]");
+    for (const item of items) {
+      const box = item.querySelector<HTMLInputElement>(":scope > label > input.task-list-item-checkbox, :scope > input.task-list-item-checkbox");
+      if (!box) continue;
+      box.disabled = !onTaskToggle;
+      if (box.dataset.taskBound) continue;
+      box.dataset.taskBound = "true";
+      const line = Number(item.dataset.taskLine);
+      // While a click is dispatched the box already shows the state it asks
+      // for; cancelling it puts the old one back once the handlers have run.
+      box.addEventListener("click", (e) => {
+        e.preventDefault();
+        onTaskToggle?.(line, box.checked);
+      });
+      // The plugin wraps the item's text in the checkbox's <label>, so a click
+      // on the text would tick the box too. Only the box itself does. A link
+      // in the text is left alone: a label never activates for one.
+      const label = box.parentElement;
+      if (label?.tagName === "LABEL") {
+        label.addEventListener("click", (e) => {
+          if (e.target !== box && !(e.target as Element).closest("a")) e.preventDefault();
+        });
+      }
+    }
   }
 
   function addCodeCopyButtons() {
@@ -332,6 +489,9 @@
   bind:this={articleEl}
   class="md-content prose prose-slate dark:prose-invert max-w-none mx-auto px-8 py-8 transition-all"
   class:wrap-code={$settings.wrapCodeBlocks}
+  ontogglecapture={rememberSections}
+  class:dir-rtl={$settings.textDirection === "rtl"}
+  class:dir-ltr={$settings.textDirection === "ltr"}
   style="
     max-width: {getContentMaxWidth($settings)};
     font-size: {$settings.fontSize}px;
@@ -481,14 +641,14 @@
 
   /* Blockquotes */
   article :global(blockquote) {
-    border-left: 3px solid #0891B2;
-    padding-left: 1em;
-    margin-left: 0;
+    border-inline-start: 3px solid #0891B2;
+    padding-inline-start: 1em;
+    margin-inline-start: 0;
     color: #636366;
   }
 
   :global(html.dark) article :global(blockquote) {
-    border-left-color: rgba(8, 145, 178, 0.6);
+    border-inline-start-color: rgba(8, 145, 178, 0.6);
     color: #8e8e93;
   }
 
@@ -510,15 +670,104 @@
     border-top-color: #242426;
   }
 
+  /* Lists (#220). Each item has its own direction, so the room for its bullet
+     or number belongs to the item, not the list: on the list it stayed on the
+     left and a right-to-left item's bullet hung outside the text. And browsers
+     align an item to its list's side (`text-align: match-parent`), which left
+     right-to-left text on the left; `start` is the item's own side. */
+  article :global(ul),
+  article :global(ol) {
+    padding-inline-start: 0;
+  }
+
+  article :global(li) {
+    margin-inline-start: 1.625em;
+    text-align: start;
+  }
+
   /* Task lists */
   article :global(.task-list-item) {
     list-style: none;
-    margin-left: -1.5em;
+    margin-inline-start: 0.125em;
   }
 
+  /* The plugin renders these as disabled inputs, and Chromium paints a disabled
+     checkbox flat grey whatever `accent-color` says, so the box is drawn here. */
   article :global(.task-list-item input[type="checkbox"]) {
-    margin-right: 0.5em;
-    accent-color: #0891B2;
+    appearance: none;
+    -webkit-appearance: none;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.5em;
+    vertical-align: -0.125em;
+    border: 1.5px solid #c1c1c4;
+    border-radius: 4px;
+    background-color: transparent;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 0.75em;
+    opacity: 1;
+    /* Printing leaves backgrounds out, which would print a checked box empty. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+
+  article :global(.task-list-item input[type="checkbox"]:checked) {
+    border-color: #0891B2;
+    background-color: #0891B2;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+
+  :global(html.dark) article :global(.task-list-item input[type="checkbox"]) {
+    border-color: #636366;
+  }
+
+  article :global(.task-list-item input[type="checkbox"]:enabled) {
+    cursor: pointer;
+  }
+
+  article :global(.task-list-item input[type="checkbox"]:enabled:not(:checked):hover) {
+    border-color: #0891B2;
+  }
+
+  article :global(.task-list-item input[type="checkbox"]:focus-visible) {
+    outline: 2px solid #0891B2;
+    outline-offset: 2px;
+  }
+
+  :global(html.dark) article :global(.task-list-item input[type="checkbox"]:checked) {
+    border-color: #0891B2;
+    background-color: #0891B2;
+  }
+
+  /* Collapsible sections */
+  article :global(details) {
+    margin: 1em 0;
+    padding: 0.5em 1em;
+    border: 1px solid #e5e5ea;
+    border-radius: 8px;
+  }
+
+  article :global(summary) {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  article :global(summary strong) {
+    font-weight: 700;
+  }
+
+  article :global(details > :nth-child(2)) {
+    margin-top: 0.75em;
+  }
+
+  article :global(details > :last-child:not(summary)) {
+    margin-bottom: 0.25em;
+  }
+
+  :global(html.dark) article :global(details) {
+    border-color: #3a3a3c;
   }
 
   /* Footnotes */

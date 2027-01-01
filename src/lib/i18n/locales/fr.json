@@ -59,7 +59,9 @@
     "pdfTitle": "Exporter en PDF",
     "settings": "Paramètres ({mod}+,)",
     "settingsAria": "Paramètres",
-    "theme": "Changer de thème"
+    "more": "Plus",
+    "copyAsRichText": "Copier en texte enrichi",
+    "copyAsMarkdown": "Copier en Markdown"
   },
   "statusbar": {
     "words": {
@@ -132,7 +134,8 @@
     "zoomIn": "Zoom avant",
     "footerBrowse": "parcourir",
     "footerPaste": "coller",
-    "footerNewTab": "nouvel onglet"
+    "footerNewTab": "nouvel onglet",
+    "showMore": "Afficher plus"
   },
   "openDialog": {
     "title": "Ouvrir",
@@ -195,6 +198,10 @@
     "fontSans": "Sans",
     "fontSerif": "Serif",
     "fontMono": "Mono",
+    "textDirection": "Sens du texte",
+    "dirAuto": "Auto",
+    "dirRtl": "RTL",
+    "dirLtr": "LTR",
     "textSize": "Taille du texte",
     "lineSpacing": "Interligne",
     "longCodeLines": "Lignes de code longues",
@@ -217,6 +224,11 @@
   "settings": {
     "title": "Paramètres",
     "behavior": "Comportement",
+    "theme": "Thème",
+    "themeHint": "Suivre le système ou toujours utiliser le thème clair ou sombre.",
+    "themeSystem": "Système",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
     "closeOnEscape": "Fermer avec Échap",
     "closeOnEscapeHint": "Appuyez sur Échap pour fermer l'onglet actif. L'application se ferme après le dernier onglet.",
     "restoreTabs": "Restaurer les onglets au démarrage",
@@ -229,6 +241,8 @@
     "autoPresentMarpHint": "Ouvrir les documents avec {code} dans le frontmatter comme un diaporama.",
     "hardLineBreaks": "Conserver les retours à la ligne simples",
     "hardLineBreaksHint": "Commence une nouvelle ligne partout où le texte en a une, comme dans les messageries et les commentaires GitHub. Désactivé, les lignes qui se suivent forment un seul paragraphe (Markdown standard).",
+    "clickableTasks": "Cocher les tâches d’un clic",
+    "clickableTasksHint": "Un clic sur la case d’une tâche en mode Lecture la coche ou la décoche et enregistre le fichier. Désactivé, les cases sont en lecture seule.",
     "zenMode": "Mode zen",
     "zenModeHint": "Afficher uniquement le document, sans barre d'outils, onglets ni barre d'état. Quitter avec {mod}+Maj+F ou Échap.",
     "autoCheckUpdates": "Rechercher les mises à jour automatiquement",
@@ -311,6 +325,7 @@
     "openingFile": "Ouverture du fichier…",
     "saveFailed": "Échec de l'enregistrement : {err}",
     "cantFind": "Impossible de trouver « {name} »",
+    "taskFileChanged": "« {name} » a changé sur le disque et a été rechargé. Cliquez à nouveau sur la case.",
     "wontOpenExecutable": "Impossible d'ouvrir le fichier exécutable « {name} ». Ouvrez-le depuis votre gestionnaire de fichiers si vous lui faites confiance.",
     "couldntOpen": "Impossible d'ouvrir « {name} »",
     "unsavedChangesTitle": "Modifications non enregistrées",
@@ -364,7 +379,9 @@
     "selectAll": "Tout sélectionner",
     "fullscreen": "Passer en plein écran",
     "minimize": "Réduire",
-    "maximize": "Agrandir"
+    "maximize": "Agrandir",
+    "hideMenuBar": "Masquer la barre de menus",
+    "showMenuBar": "Afficher la barre de menus"
   },
   "files": {
     "openFailed": "Impossible d'ouvrir le fichier : {err}",

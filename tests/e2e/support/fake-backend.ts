@@ -112,7 +112,10 @@ export function installFakeBackend(seed: FakeSeed): void {
     },
     resolve_path: ({ path }) => path,
     path_exists: ({ path }) => files.has(path),
-    allow_assets: () => [],
+    allow_assets: ({ paths }) => ({
+      rejected: [],
+      modified: Object.fromEntries(paths.filter((p: string) => files.has(p)).map((p: string) => [p, modified.get(p)])),
+    }),
     list_claude_plans: () => [],
     // Like the real scan: Markdown files under the folder, newest first.
     list_folder_md_files: ({ folder }) => {
@@ -139,6 +142,7 @@ export function installFakeBackend(seed: FakeSeed): void {
     get_open_in_existing_window: () => false,
     set_open_in_existing_window: () => null,
     set_menu_language: () => null,
+    print_page: () => null,
     get_opened_files: () => [...(seed.openAtLaunch ?? [])],
   };
   // </app-commands>

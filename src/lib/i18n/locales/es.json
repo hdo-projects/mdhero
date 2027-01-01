@@ -59,7 +59,9 @@
     "pdfTitle": "Exportar PDF",
     "settings": "Configuración ({mod}+,)",
     "settingsAria": "Configuración",
-    "theme": "Cambiar tema"
+    "more": "Más",
+    "copyAsRichText": "Copiar como texto enriquecido",
+    "copyAsMarkdown": "Copiar como Markdown"
   },
   "statusbar": {
     "words": {
@@ -132,7 +134,8 @@
     "zoomIn": "Acercar",
     "footerBrowse": "examinar",
     "footerPaste": "pegar",
-    "footerNewTab": "nueva pestaña"
+    "footerNewTab": "nueva pestaña",
+    "showMore": "Mostrar más"
   },
   "openDialog": {
     "title": "Abrir",
@@ -195,6 +198,10 @@
     "fontSans": "Sans",
     "fontSerif": "Serif",
     "fontMono": "Mono",
+    "textDirection": "Dirección del texto",
+    "dirAuto": "Auto",
+    "dirRtl": "RTL",
+    "dirLtr": "LTR",
     "textSize": "Tamaño del texto",
     "lineSpacing": "Interlineado",
     "longCodeLines": "Líneas de código largas",
@@ -217,6 +224,11 @@
   "settings": {
     "title": "Configuración",
     "behavior": "Comportamiento",
+    "theme": "Tema",
+    "themeHint": "Seguir el sistema o usar siempre el tema claro u oscuro.",
+    "themeSystem": "Sistema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
     "closeOnEscape": "Cerrar con Escape",
     "closeOnEscapeHint": "Pulsa ESC para cerrar la pestaña actual. La aplicación se cierra tras la última pestaña.",
     "restoreTabs": "Restaurar pestañas al iniciar",
@@ -229,6 +241,8 @@
     "autoPresentMarpHint": "Abrir documentos con {code} en el frontmatter como presentación.",
     "hardLineBreaks": "Mantener los saltos de línea simples",
     "hardLineBreaksHint": "Empieza una línea nueva donde la empieza el texto, como en las apps de chat y los comentarios de GitHub. Si está desactivado, las líneas seguidas se unen en un solo párrafo (Markdown estándar).",
+    "clickableTasks": "Marcar tareas con un clic",
+    "clickableTasksHint": "Al hacer clic en la casilla de una tarea en el modo Ver, se marca o se desmarca y se guarda el archivo. Si está desactivado, las casillas son de solo lectura.",
     "zenMode": "Modo zen",
     "zenModeHint": "Mostrar solo el documento, sin barra de herramientas, pestañas ni barra de estado. Sal con {mod}+Mayús+F o Esc.",
     "autoCheckUpdates": "Buscar actualizaciones automáticamente",
@@ -311,6 +325,7 @@
     "openingFile": "Abriendo archivo…",
     "saveFailed": "Error al guardar: {err}",
     "cantFind": "No se puede encontrar «{name}»",
+    "taskFileChanged": "«{name}» cambió en el disco y se volvió a cargar. Vuelve a hacer clic en la casilla.",
     "wontOpenExecutable": "No se abrirá el archivo ejecutable «{name}». Ábrelo desde el administrador de archivos si confías en él.",
     "couldntOpen": "No se pudo abrir «{name}»",
     "unsavedChangesTitle": "Cambios sin guardar",
@@ -364,7 +379,9 @@
     "selectAll": "Seleccionar todo",
     "fullscreen": "Pantalla completa",
     "minimize": "Minimizar",
-    "maximize": "Maximizar"
+    "maximize": "Maximizar",
+    "hideMenuBar": "Ocultar barra de menús",
+    "showMenuBar": "Mostrar barra de menús"
   },
   "files": {
     "openFailed": "No se pudo abrir el archivo: {err}",

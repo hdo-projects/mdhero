@@ -7,6 +7,7 @@ import footnote from "markdown-it-footnote";
 import katex from "katex";
 import hljs from "highlight.js/lib/core";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { addDetails } from "./details";
 
 // Register common languages
 import javascript from "highlight.js/lib/languages/javascript";
@@ -178,6 +179,29 @@ function addSourceLinePlugin(mdInstance: MarkdownIt) {
   });
 }
 
+/**
+ * Stamp each task-list item with `data-task-line="N"`: the 0-indexed line of
+ * its `[ ]` marker in the document as stored, frontmatter included
+ * (`env.lineOffset` is the number of lines `renderFull` stripped before the
+ * body). Clicking a checkbox in View mode rewrites only that line (see
+ * utils/task-toggle.ts). Unlike `data-source-line`, this covers nested items,
+ * which the toggle needs too.
+ */
+function addTaskLinePlugin(mdInstance: MarkdownIt) {
+  mdInstance.core.ruler.push("task-line", (state) => {
+    const offset: number = state.env?.lineOffset ?? 0;
+    const tokens = state.tokens;
+    for (let i = 0; i + 1 < tokens.length; i++) {
+      const item = tokens[i];
+      if (item.type !== "list_item_open" || !item.attrGet("class")?.includes("task-list-item")) continue;
+      // The plugin only marks an item whose first child is the paragraph that
+      // starts with the marker, so that paragraph's first line holds it.
+      const map = tokens[i + 1].map;
+      if (map) item.attrSet("data-task-line", String(map[0] + offset));
+    }
+  });
+}
+
 // Text-bearing blocks that should auto-detect direction. Code and math are
 // deliberately excluded — they must stay LTR regardless of surrounding text.
 const DIR_AUTO_BLOCKS = new Set([
@@ -185,6 +209,8 @@ const DIR_AUTO_BLOCKS = new Set([
   "heading_open",
   "blockquote_open",
   "list_item_open",
+  "summary_open",
+  "footnote_open",
   "td_open",
   "th_open",
 ]);
@@ -209,6 +235,22 @@ function wrapperDirection(content: string): "rtl" | "ltr" | null {
   if (content.length > DIR_WRAPPER_MAX_LEN || !DIR_WRAPPER_TAG.test(content)) return null;
   const m = content.slice(4, -1).match(DIR_WRAPPER_VALUE);
   return m ? (m[1].toLowerCase() as "rtl" | "ltr") : null;
+}
+
+/**
+ * Whether `token` is the paragraph a list item, footnote or quote starts with.
+ * It gets no `dir` of its own: `auto` looks past children that have one, so an
+ * item whose text was all in such paragraphs always came out left-to-right,
+ * with its bullet, number or bar on the wrong side (#220). Without it the
+ * container reads this paragraph's text, and the paragraph inherits the answer.
+ */
+function opensContainer(previous: { type: string } | undefined, token: { type: string }): boolean {
+  return (
+    token.type === "paragraph_open" &&
+    (previous?.type === "list_item_open" ||
+      previous?.type === "footnote_open" ||
+      previous?.type === "blockquote_open")
+  );
 }
 
 /**
@@ -262,7 +304,8 @@ function addDirPlugin(mdInstance: MarkdownIt) {
         }
       }
       if (DIR_AUTO_BLOCKS.has(token.type)) {
-        token.attrSet("dir", stack.length > 0 ? stack[stack.length - 1] : "auto");
+        if (stack.length > 0) token.attrSet("dir", stack[stack.length - 1]);
+        else if (!opensContainer(kept[kept.length - 1], token)) token.attrSet("dir", "auto");
       }
       kept.push(token);
     }
@@ -275,6 +318,11 @@ function addFootnotes(mdInstance: MarkdownIt) {
   // A bare superscript number, as GitHub shows it, rather than the plugin's `[1]`
   // or `[1:1]` for a note cited twice.
   mdInstance.renderer.rules.footnote_caption = (tokens, idx) => String(tokens[idx].meta.id + 1);
+  // The plugin writes the note's <li> itself and leaves out the token's
+  // attributes, so add the direction addDirPlugin gave it (auto, rtl or ltr).
+  const openNote = mdInstance.renderer.rules.footnote_open!;
+  mdInstance.renderer.rules.footnote_open = (tokens, idx, ...rest) =>
+    openNote(tokens, idx, ...rest).replace(/>$/, ` dir="${tokens[idx].attrGet("dir") ?? "auto"}">`);
 }
 
 /**
@@ -309,8 +357,10 @@ function buildRenderer(): MarkdownIt {
 
   instance.use(taskLists, { enabled: false, label: true });
   addFootnotes(instance);
+  addDetails(instance);
   instance.use(anchor, { permalink: false, slugify: slugifyHeading });
   addSourceLinePlugin(instance);
+  addTaskLinePlugin(instance);
   addDirPlugin(instance);
   return instance;
 }
@@ -368,7 +418,8 @@ export function renderFull(markdown: string, baseDir?: string): RenderResult {
 
   const wordCount = content.trim().split(/\s+/).filter(Boolean).length;
 
-  const raw = md.render(content);
+  const lineOffset = source.slice(0, source.length - content.length).split("\n").length - 1;
+  const raw = md.render(content, { lineOffset });
   let html = DOMPurify.sanitize(raw, {
     ADD_TAGS: [
       "pre", "code", "math", "mrow", "mi", "mo", "mn", "msup", "msub",
@@ -395,28 +446,39 @@ export function renderFull(markdown: string, baseDir?: string): RenderResult {
 }
 
 /**
- * Version stamped on every local image URL. The asset protocol answers with no
+ * Versions stamped on local image URLs. The asset protocol answers with no
  * caching headers, so the webview keeps an image it has decoded and serves it
  * again for as long as the URL stays the same: an image edited on disk kept its
- * old picture through any number of reopens. Bumping the version when a
- * document is read from disk changes every URL, so the next render fetches the
- * files again. It starts from the clock so a restart never reuses an old URL.
+ * old picture through any number of reopens. An image gets a new version, and
+ * so a new URL, only when its file changed: the others keep theirs and are not
+ * fetched again. Versions start from the clock so a restart never reuses an old
+ * URL.
  */
-let assetVersion = Date.now();
+let latestVersion = Date.now();
+const firstVersion = latestVersion;
+const localAssets = new Map<string, { modified: number | null; version: number }>();
 
 /**
- * Make the next render fetch local images from disk again. Call it when a
- * document is (re)read from disk, not on every render: an editor keystroke
- * that changed the URLs would reload every image and make them flicker.
+ * Record when each local image was last modified (in ms, absent for a file that
+ * can't be served). Returns true when one changed since it was last recorded:
+ * HTML rendered before the call then holds an outdated URL for it.
  */
-export function refreshLocalAssets(): void {
-  assetVersion += 1;
+export function recordLocalAssets(paths: string[], modified: Record<string, number>): boolean {
+  let changed = false;
+  for (const path of new Set(paths)) {
+    const now = modified[path] ?? null;
+    const known = localAssets.get(path);
+    if (known?.modified === now) continue;
+    localAssets.set(path, { modified: now, version: known ? ++latestVersion : firstVersion });
+    if (known) changed = true;
+  }
+  return changed;
 }
 
-/** The asset protocol URL for a local file, stamped with the current version.
- *  Tauri resolves the file from the URL's path only, so the query is ignored. */
+/** The asset protocol URL for a local file, stamped with its version. Tauri
+ *  resolves the file from the URL's path only, so the query is ignored. */
 function localAssetUrl(imagePath: string): string {
-  return `${convertFileSrc(imagePath)}?v=${assetVersion}`;
+  return `${convertFileSrc(imagePath)}?v=${localAssets.get(imagePath)?.version ?? firstVersion}`;
 }
 
 function resolveRelativeImages(html: string, baseDir: string, collected: string[]): string {
